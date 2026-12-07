@@ -1,6 +1,26 @@
 // Pure extraction helpers. Never mutate the chat or inspect reasoning metadata.
 export const DEFAULT_TAG = 'content';
-export const DEFAULT_OPTIONS = Object.freeze({ tag: DEFAULT_TAG, fallback: false });
+export const DEFAULT_OPTIONS = Object.freeze({ tag: DEFAULT_TAG, fallback: false, includeHidden: true });
+const SYSTEM_MESSAGE_TYPES = new Set([
+    'help', 'welcome', 'empty', 'generic', 'narrator', 'comment',
+    'slash_commands', 'formatting', 'hotkeys', 'macros', 'welcome_prompt', 'assistant_note',
+]);
+const SYSTEM_AVATARS = new Set(['img/five.png', 'img/quill.png']);
+
+function isTrueSystemMessage(message) {
+    const extra = message?.extra;
+    const type = typeof extra?.type === 'string' ? extra.type.toLowerCase() : '';
+    if (SYSTEM_MESSAGE_TYPES.has(type)) return true;
+    if (extra?.uses_system_ui || extra?.isSmallSys || Array.isArray(extra?.tool_invocations)) return true;
+    if (String(message?.name ?? '').trim() === 'SillyTavern System') return true;
+    if (SYSTEM_AVATARS.has(String(message?.force_avatar ?? '').trim())) return true;
+    return false;
+}
+
+function isHiddenCharacterMessage(message) {
+    if (!message?.is_system || message.is_user || isTrueSystemMessage(message)) return false;
+    return Boolean(String(message.name ?? '').trim() || Array.isArray(message.swipes) || message.extra?.api);
+}
 const PLANNING = 'think_fox~|konatan_planning~?|think|thinking|analysis|reasoning';
 const FOOTER = 'tucao|fox_selc|fox_tip|StatusBlock|CharacterStatus';
 const AUXILIARY = `${FOOTER}|os|details`;
@@ -145,8 +165,12 @@ export function collectStory(chat, options = DEFAULT_OPTIONS) {
     const sections = [];
     let skipped = 0;
     const skippedFormats = new Map();
+    const includeHidden = options?.includeHidden !== false;
     for (const [messageIndex, message] of (Array.isArray(chat) ? chat : []).entries()) {
-        if (!message || message.is_user || message.is_system || typeof message.mes !== 'string') continue;
+        if (!message || message.is_user || typeof message.mes !== 'string') continue;
+        if (isTrueSystemMessage(message)) continue;
+        const hidden = Boolean(message.is_system);
+        if (hidden && (!includeHidden || !isHiddenCharacterMessage(message))) continue;
         const body = extractBody(message.mes, options);
         if (!body) {
             skipped++;
@@ -163,7 +187,7 @@ export function collectStory(chat, options = DEFAULT_OPTIONS) {
             continue;
         }
         // mes is the currently selected swipe; alternatives must not be concatenated.
-        sections.push({ messageIndex, name: String(message.name ?? ''), ...body });
+        sections.push({ messageIndex, name: String(message.name ?? ''), hidden, ...body });
     }
     return { sections, skipped, skippedFormats: [...skippedFormats.values()].sort((a, b) => b.count - a.count) };
 }

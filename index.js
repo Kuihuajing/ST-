@@ -2,7 +2,7 @@ import { collectStory, normalizeTag, safeFilename } from './reader-core.mjs';
 
 const KEY = 'local_story_reader';
 const ID = 'st-story-reader';
-const DEFAULTS = { tag: 'content', fallback: false, fontSize: 20, theme: 'paper', positions: {} };
+const DEFAULTS = { tag: 'content', fallback: false, includeHidden: true, fontSize: 20, theme: 'paper', positions: {} };
 let dialog, viewport, article, sidebar, status, titleElement;
 let activeKey = '', currentTitle = '', timer, progressTimer, previousFocus;
 let chapters = [], activeChapter = -1;
@@ -141,7 +141,8 @@ function rebuild({ restore = true } = {}) {
     activeKey = info.key;
     currentTitle = info.title;
     titleElement.textContent = info.title;
-    const result = collectStory(context().chat, { tag: normalizeTag(settings().tag), fallback: !!settings().fallback });
+    const includeHidden = settings().includeHidden !== false;
+    const result = collectStory(context().chat, { tag: normalizeTag(settings().tag), fallback: !!settings().fallback, includeHidden });
     article.replaceChildren();
     sidebar.replaceChildren();
     chapters = [];
@@ -162,7 +163,7 @@ function rebuild({ restore = true } = {}) {
             savePosition();
             if (window.matchMedia('(max-width: 700px)').matches) setSidebar(false);
         });
-        nav.title = `原聊天第 ${item.messageIndex + 1} 条`;
+        nav.title = `原聊天第 ${item.messageIndex + 1} 条${item.hidden ? '（已隐藏）' : ''}`;
         sidebar.append(nav);
         chapters.push({ section, nav });
     }
@@ -179,7 +180,9 @@ function rebuild({ restore = true } = {}) {
         heading.textContent = '正文会在这里连成一篇';
         const help = document.createElement('p');
         help.textContent = context().chat?.length
-            ? '当前聊天中没有识别到正文。可在“选项”查看未识别格式，或为无标签的作品开启兼容模式。'
+            ? (includeHidden
+                ? '当前聊天中没有识别到正文。可在“选项”查看未识别格式，或为无标签的作品开启兼容模式。'
+                : '当前聊天中没有识别到正文。如楼层已被大总结隐藏，可在“选项”开启“包含已隐藏的 AI 回复”，或查看未识别格式。')
             : '先在酒馆中打开一段聊天，再进入阅读模式。';
         empty.append(heading, help);
         article.append(empty);
@@ -238,6 +241,7 @@ function ensureDialog() {
       </nav>
       <form class="sr-options" hidden>
         <label>正文标签 <input name="tag" type="text" placeholder="content" maxlength="60" autocomplete="off"></label>
+        <label class="sr-checkbox"><input name="includeHidden" type="checkbox" checked>包含已隐藏的 AI 回复（如大总结隐藏的楼层）</label>
         <label class="sr-checkbox"><input name="fallback" type="checkbox">未标正文标签时，也显示 AI 回复</label>
         <p>自动识别常见正文标签和旧预设边界。也可添加一个自定义标签。</p>
         <button type="submit">应用</button>
@@ -278,6 +282,7 @@ function ensureDialog() {
             form.hidden = !form.hidden;
             dialog.querySelector('[data-action="options"]').setAttribute('aria-expanded', String(!form.hidden));
             form.elements.tag.value = normalizeTag(settings().tag);
+            form.elements.includeHidden.checked = settings().includeHidden !== false;
             form.elements.fallback.checked = !!settings().fallback;
             if (!form.hidden) form.elements.tag.focus();
         },
@@ -287,6 +292,7 @@ function ensureDialog() {
         event.preventDefault();
         const form = event.currentTarget;
         settings().tag = normalizeTag(form.elements.tag.value);
+        settings().includeHidden = form.elements.includeHidden.checked;
         settings().fallback = form.elements.fallback.checked;
         form.elements.tag.value = settings().tag;
         saveSettings();
