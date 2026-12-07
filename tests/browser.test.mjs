@@ -48,7 +48,7 @@ try {
     await page.locator('#st-story-reader').waitFor({ state: 'visible' });
     assert.equal(await page.locator('.sr-section').count(), 3);
     const text = await page.locator('.sr-article').innerText();
-    for (const hidden of ['USER_SENTINEL','HIDDEN_PLAN','FALSE_BODY','CHOICE_SENTINEL','STATE_SENTINEL','REASONING_SENTINEL','ALTERNATIVE_SENTINEL','UNTAGGED_SENTINEL','SYSTEM_SENTINEL']) assert.ok(!text.includes(hidden), hidden);
+    for (const hidden of ['USER_SENTINEL','HIDDEN_USER_SENTINEL','HIDDEN_PLAN','FALSE_BODY','CHOICE_SENTINEL','STATE_SENTINEL','REASONING_SENTINEL','ALTERNATIVE_SENTINEL','UNTAGGED_SENTINEL','SYSTEM_SENTINEL','TRUE_SYSTEM_SENTINEL']) assert.ok(!text.includes(hidden), hidden);
     assert.equal(await page.locator('.sr-article img, .sr-article script').count(), 0);
     assert.equal(await page.evaluate(() => !!window.readerXss), false);
     assert.equal(external.length, 0);
@@ -81,6 +81,12 @@ try {
     assert.ok(report.includes('1 条 · 无标签 · 消息 #5'));
     assert.ok(!report.includes('UNTAGGED_SENTINEL'));
     await page.locator('.sr-diagnostics summary').click();
+    await page.locator('input[name="includeHidden"]').uncheck();
+    await page.locator('.sr-options button[type="submit"]').click();
+    assert.equal(await page.locator('.sr-section').count(), 2);
+    await page.locator('input[name="includeHidden"]').check();
+    await page.locator('.sr-options button[type="submit"]').click();
+    assert.equal(await page.locator('.sr-section').count(), 3);
     await page.locator('input[name="fallback"]').check();
     await page.locator('.sr-options button[type="submit"]').click();
     assert.equal(await page.locator('.sr-section').count(), 4);

@@ -127,3 +127,27 @@ test('strips comments and nested auxiliary content from a body', () => {
 test('safe export filename cannot contain path separators or invalid file characters', () => {
     assert.equal(safeFilename('../../我的:作品?'), '.._.._我的_作品_');
 });
+test('collects hidden AI replies from summary/hide while still ignoring true system and hidden user messages', () => {
+    const chat = [
+        { name: '催眠都市', is_user: false, is_system: true, mes: '<think_fox~>plan</think_fox~><content>第一章正文。</content><StatusBlock>状态</StatusBlock>' },
+        { name: '乌圆衿', is_user: true, is_system: true, mes: '<content>被隐藏的用户输入</content>' },
+        { name: 'SillyTavern System', is_user: false, is_system: true, force_avatar: 'img/five.png', extra: { type: 'generic' }, mes: '<content>系统通知</content>' },
+        { name: 'System', is_user: false, is_system: false, force_avatar: 'img/five.png', extra: { type: 'narrator' }, mes: '<content>旁白消息</content>' },
+        { name: 'Note', is_user: false, is_system: true, force_avatar: 'img/quill.png', extra: { type: 'comment' }, mes: '<content>注释消息</content>' },
+        { name: 'SillyTavern System', is_user: false, is_system: true, extra: { isSmallSys: true, tool_invocations: [{}] }, mes: '<content>工具调用</content>' },
+        { is_system: true, mes: '<content>裸系统消息</content>' },
+        { name: '催眠都市', is_user: false, is_system: false, mes: '<content>第二章正文。</content>' },
+    ];
+    const withHidden = collectStory(chat);
+    assert.deepEqual(withHidden.sections.map(x => [x.messageIndex, x.text, x.hidden]), [
+        [0, '第一章正文。', true],
+        [7, '第二章正文。', false],
+    ]);
+    assert.equal(withHidden.skipped, 0);
+
+    const withoutHidden = collectStory(chat, { includeHidden: false });
+    assert.deepEqual(withoutHidden.sections.map(x => [x.messageIndex, x.text, x.hidden]), [
+        [7, '第二章正文。', false],
+    ]);
+    assert.equal(withoutHidden.skipped, 0);
+});

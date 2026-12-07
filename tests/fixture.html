@@ -25,9 +25,11 @@ textarea {width:80%;height:70px;}
     ];
     window.fixtureChat = [
         {is_user:true,mes:'USER_SENTINEL'},
-        ...passages.map((p,i)=>({name:'讲述者',mes:`<think_fox~>HIDDEN_PLAN <content>FALSE_BODY</content></think_fox~><content>${i===0?'## 雨后，书店\n\n':''}${Array(8).fill(p).join('\n\n')}${i===2?'\n\n<img src="https://invalid.example/tracker" onerror="window.readerXss=true"><script>window.readerXss=true<\/script>':''}</content><fox_selc>CHOICE_SENTINEL</fox_selc><StatusBlock>STATE_SENTINEL</StatusBlock>`,extra:{reasoning:'REASONING_SENTINEL'},swipes:['ALTERNATIVE_SENTINEL']})),
+        ...passages.map((p,i)=>({name:'讲述者',is_system:i===0,mes:`<think_fox~>HIDDEN_PLAN <content>FALSE_BODY</content></think_fox~><content>${i===0?'## 雨后，书店\n\n':''}${Array(8).fill(p).join('\n\n')}${i===2?'\n\n<img src="https://invalid.example/tracker" onerror="window.readerXss=true"><script>window.readerXss=true<\/script>':''}</content><fox_selc>CHOICE_SENTINEL</fox_selc><StatusBlock>STATE_SENTINEL</StatusBlock>`,extra:{reasoning:'REASONING_SENTINEL'},swipes:['ALTERNATIVE_SENTINEL']})),
         {is_system:true,mes:'SYSTEM_SENTINEL'},
         {name:'讲述者',mes:'UNTAGGED_SENTINEL'},
+        {is_user:true,is_system:true,name:'读者',mes:'<content>HIDDEN_USER_SENTINEL</content>'},
+        {name:'SillyTavern System',is_system:true,force_avatar:'img/five.png',extra:{type:'generic'},mes:'<content>TRUE_SYSTEM_SENTINEL</content>'},
     ];
     window.fixtureContext = {
         chat:window.fixtureChat,characterId:0,characters:[{name:'雨后书店',avatar:'fixture.png'}],groups:[],name2:'讲述者',
